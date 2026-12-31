@@ -1,6 +1,4 @@
-import pypandoc, os, textwrap
-
-md = r"""# 🇯🇵 Minna no Nihongo – Daily Study Notes Automation
+Minna no Nihongo – Daily Study Notes Automation
 
 Hey! 👋
 
