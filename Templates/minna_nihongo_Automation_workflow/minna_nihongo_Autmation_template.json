@@ -1,0 +1,409 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 10
+            }
+          ]
+        }
+      },
+      "id": "4205e54b-b140-4be2-bda9-f29c16e73e4f",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -336,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Uwkz5d6zqrCxoKG8",
+          "cachedResultName": "playlist_progress"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "playlist_key",
+              "keyValue": "minna_nihongo"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "id": "8505e8b0-8646-414c-9844-5b745ddeba77",
+      "name": "Get Progress",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -96,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "playlistItem",
+        "operation": "getAll",
+        "playlistId": "PLag_mhJfCJ-038RtKIdpE4KSi4t-Z98UT",
+        "returnAll": true,
+        "options": {}
+      },
+      "id": "40a5e8d5-e239-4a8b-8063-b981ef58e643",
+      "name": "Get Playlist Videos",
+      "type": "n8n-nodes-base.youTube",
+      "typeVersion": 1,
+      "position": [
+        128,
+        32
+      ],
+      "credentials": {
+        "youTubeOAuth2Api": {
+          "id": "Oh6mVwXcTSOfSOVw",
+          "name": "YouTube account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "options": {}
+      },
+      "id": "1372ece8-2c17-464a-87ce-a544913c7f45",
+      "name": "Collect Videos",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        352,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "video_number",
+              "type": "number",
+              "value": "={{ ($(\"Get Progress\").first().json.next_index % $json.data.length) + 1 }}"
+            },
+            {
+              "id": "a2",
+              "name": "total_videos",
+              "type": "number",
+              "value": "={{ $json.data.length }}"
+            },
+            {
+              "id": "a3",
+              "name": "video_id",
+              "type": "string",
+              "value": "={{ $json.data[$(\"Get Progress\").first().json.next_index % $json.data.length].contentDetails.videoId }}"
+            },
+            {
+              "id": "a4",
+              "name": "title",
+              "type": "string",
+              "value": "={{ $json.data[$(\"Get Progress\").first().json.next_index % $json.data.length].snippet.title }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e28044bc-48a2-482e-bae2-0bc107f97a65",
+      "name": "Pick Video",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        576,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.supadata.ai/v1/youtube/transcript",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "url",
+              "value": "=https://www.youtube.com/watch?v={{ $json.video_id }}"
+            },
+            {
+              "name": "text",
+              "value": "true"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e359959b-39f8-4063-abe3-baecb0df6e91",
+      "name": "Get Transcript",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        800,
+        32
+      ],
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "xwAzwSmqrHIefJod",
+          "name": "Supadata API Key (madhu)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Video {{ $(\"Pick Video\").first().json.video_number }} of {{ $(\"Pick Video\").first().json.total_videos }}: {{ $(\"Pick Video\").first().json.title }}\n\nTranscript:\n{{ $json.content }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "=You write concise study notes for a Japanese language lesson (Minna no Nihongo). Use ONLY the transcript provided; never invent content. Structure: lesson topic, key vocabulary (Japanese, reading, meaning), grammar points with examples, and a short recap. If the transcript is empty or unrelated, say so."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "id": "f78ec88e-27d8-41ac-81b3-f73503a98ccb",
+      "name": "Summarize Notes",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        -144,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "8302f666-a2bf-44f6-ab51-625aa8bea353",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        -144,
+        608
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "MFZqHcK3FdsSIeHr",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Uwkz5d6zqrCxoKG8",
+          "cachedResultName": "playlist_progress"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "playlist_key",
+              "keyValue": "minna_nihongo"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "next_index": "={{ $(\"Get Progress\").first().json.next_index + 1 }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "playlist_key",
+              "displayName": "playlist_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "next_index",
+              "displayName": "next_index",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "2a783664-006c-44cf-be06-9260fce81ef5",
+      "name": "Update Progress",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "copyninga06@gmail.com",
+        "subject": "=nihongo",
+        "emailType": "text",
+        "message": "={{ $('Summarize Notes').item.json.text }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.3,
+      "position": [
+        464,
+        400
+      ],
+      "id": "d3e260e8-ed93-4bfa-bd5b-d9ee3bd3c57b",
+      "name": "Send a message",
+      "webhookId": "7741c008-7555-4653-a2a8-98ec870b8788",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "KiWmnpdfsXP9FImn",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Progress",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Progress": {
+      "main": [
+        [
+          {
+            "node": "Get Playlist Videos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Playlist Videos": {
+      "main": [
+        [
+          {
+            "node": "Collect Videos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Videos": {
+      "main": [
+        [
+          {
+            "node": "Pick Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Video": {
+      "main": [
+        [
+          {
+            "node": "Get Transcript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Transcript": {
+      "main": [
+        [
+          {
+            "node": "Summarize Notes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize Notes": {
+      "main": [
+        [
+          {
+            "node": "Update Progress",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Summarize Notes",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Progress": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "nodeGroups": [
+    {
+      "id": "d4fcd08a-56f4-4d05-bb5e-58ecedcf145b",
+      "name": "Select next video",
+      "nodeIds": [
+        "8505e8b0-8646-414c-9844-5b745ddeba77",
+        "40a5e8d5-e239-4a8b-8063-b981ef58e643",
+        "1372ece8-2c17-464a-87ce-a544913c7f45",
+        "e28044bc-48a2-482e-bae2-0bc107f97a65"
+      ],
+      "description": "Reads the saved position, lists the playlist and picks the video whose turn it is, looping back to the first after the last"
+    }
+  ],
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ea6d6a559fcb77720cbf1ba83673f0b4499eef828ee53f1645eb6ffac5f7c294"
+  }
+}
